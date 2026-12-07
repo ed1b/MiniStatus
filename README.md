@@ -42,6 +42,6 @@ The bar starts anchored to the bottom-left of the screen and can be dragged to a
 
 ## Info
 
-- **Author**: Al Faqir
+- **Author**: edib
 - **Version**: 1.0
 - **API Version**: 101036
