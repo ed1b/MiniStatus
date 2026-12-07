@@ -1,0 +1,7 @@
+## AddOn Name: MiniStatus
+## AddOn Version: 1.0
+## APIVersion: 101036
+## Author: Al Faqir
+## Description: Displays a movable, color-coded HUD bar with bag space, soul gem counts, lockpicks, armor durability, and weapon charges for both bars.
+## SavedVariables:
+MiniStatus.lua
