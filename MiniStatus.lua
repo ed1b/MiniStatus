@@ -459,8 +459,33 @@ local function CreateInventoryWindow()
 end
 
 -- ---------------------------------------------------------------------------
--- Addon init
+-- Addon init & event debouncing
 -- ---------------------------------------------------------------------------
+
+local UPDATE_EVENT_NAME = ADDON_NAME .. "_DebouncedUpdate"
+local UPDATE_DELAY_MS   = 50
+local isUpdatePending   = false
+
+local function RunScheduledUpdate()
+    EVENT_MANAGER:UnregisterForUpdate(UPDATE_EVENT_NAME)
+    isUpdatePending = false
+    UpdateDisplay()
+end
+
+local function ScheduleUpdate()
+    if EVENT_MANAGER.RegisterForUpdate == nil then
+        UpdateDisplay()
+        return
+    end
+    if isUpdatePending then return end
+    isUpdatePending = true
+    EVENT_MANAGER:RegisterForUpdate(UPDATE_EVENT_NAME, UPDATE_DELAY_MS, RunScheduledUpdate)
+end
+
+local function OnInventorySingleSlotUpdate(eventCode, bagId)
+    if bagId ~= BAG_BACKPACK and bagId ~= BAG_WORN then return end
+    ScheduleUpdate()
+end
 
 local function OnAddOnLoaded(event, addonName)
     if addonName ~= ADDON_NAME then return end
@@ -470,16 +495,25 @@ local function OnAddOnLoaded(event, addonName)
     CreateInventoryWindow()
     UpdateDisplay()
 
-    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_INVENTORY_SINGLE_SLOT_UPDATE,     UpdateDisplay)
-    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_INVENTORY_FULL_UPDATE,            UpdateDisplay)
-    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_SOUL_GEM_ITEM_USED,               UpdateDisplay)
-    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_EQUIPMENT_DURABILITY_DAMAGE,      UpdateDisplay)
-    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_EQUIPPED_ITEM_DURABILITY_CHANGED, UpdateDisplay)
+    if EVENT_MANAGER.AddFilterForEvent ~= nil and REGISTER_FILTER_BAG_ID ~= nil then
+        EVENT_MANAGER:RegisterForEvent(ADDON_NAME .. "_Backpack", EVENT_INVENTORY_SINGLE_SLOT_UPDATE, ScheduleUpdate)
+        EVENT_MANAGER:AddFilterForEvent(ADDON_NAME .. "_Backpack", EVENT_INVENTORY_SINGLE_SLOT_UPDATE, REGISTER_FILTER_BAG_ID, BAG_BACKPACK)
+
+        EVENT_MANAGER:RegisterForEvent(ADDON_NAME .. "_Worn", EVENT_INVENTORY_SINGLE_SLOT_UPDATE, ScheduleUpdate)
+        EVENT_MANAGER:AddFilterForEvent(ADDON_NAME .. "_Worn", EVENT_INVENTORY_SINGLE_SLOT_UPDATE, REGISTER_FILTER_BAG_ID, BAG_WORN)
+    else
+        EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_INVENTORY_SINGLE_SLOT_UPDATE, OnInventorySingleSlotUpdate)
+    end
+
+    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_INVENTORY_FULL_UPDATE,            ScheduleUpdate)
+    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_SOUL_GEM_ITEM_USED,               ScheduleUpdate)
+    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_EQUIPMENT_DURABILITY_DAMAGE,      ScheduleUpdate)
+    EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_EQUIPPED_ITEM_DURABILITY_CHANGED, ScheduleUpdate)
     if EVENT_WEAPON_PAIR_CHANGED ~= nil then
-        EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_WEAPON_PAIR_CHANGED, UpdateDisplay)
+        EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_WEAPON_PAIR_CHANGED, ScheduleUpdate)
     end
     if EVENT_ITEM_CHARGE_CHANGED ~= nil then
-        EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_ITEM_CHARGE_CHANGED, UpdateDisplay)
+        EVENT_MANAGER:RegisterForEvent(ADDON_NAME, EVENT_ITEM_CHARGE_CHANGED, ScheduleUpdate)
     end
 end
 
